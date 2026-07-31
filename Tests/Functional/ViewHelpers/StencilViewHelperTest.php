@@ -27,31 +27,33 @@ final class StencilViewHelperTest extends FunctionalTestCase
     }
 
     #[Test]
-    public function initializeArguments_should_registerArguments_and_registerUniversalTagAttributes(): void
+    public function initializeArguments_should_registerArguments(): void
     {
-        $subject = $this->getAccessibleMock(StencilViewHelper::class, [
-            'registerArgument',
-            'registerUniversalTagAttributes',
-        ]);
+        $subject = $this->getAccessibleMock(StencilViewHelper::class, ['registerArgument']);
 
         $subject
             ->expects($this->exactly(6))
             ->method('registerArgument')
             ->willReturnCallback(
-                static fn($name, $type, $description, $required, $defaultValue): null => match (true) {
-                    $name === 'resourcesUrl' && $type === 'string' && $description === '' && $required === true
-                        => null,
-                    $name === 'stencilNamespace' && $type === 'string' && $description === '' && $required === true
-                        => null,
-                    $name === 'components' &&
-                        $type === 'array' &&
-                        $description === 'Components to preload' &&
-                        $required === false &&
-                        $defaultValue === []
-                        => null,
-                    // default attributes
-                    in_array($name, ['additionalAttributes', 'data', 'aria'], true) => null,
-                    default => throw new LogicException($name),
+                static function ($name, $type, $description, $required, $defaultValue) use ($subject) {
+                    return match (true) {
+                        $name === 'resourcesUrl' && $type === 'string' && $description === '' && $required === true
+                            => $subject,
+                        $name === 'stencilNamespace' &&
+                            $type === 'string' &&
+                            $description === '' &&
+                            $required === true
+                            => $subject,
+                        $name === 'components' &&
+                            $type === 'array' &&
+                            $description === 'Components to preload' &&
+                            $required === false &&
+                            $defaultValue === []
+                            => $subject,
+                        // default attributes
+                        in_array($name, ['additionalAttributes', 'data', 'aria'], true) => $subject,
+                        default => throw new LogicException($name),
+                    };
                 },
             );
 
