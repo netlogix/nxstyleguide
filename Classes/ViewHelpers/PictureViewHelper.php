@@ -9,7 +9,6 @@ use InvalidArgumentException;
 use Psr\Http\Message\ServerRequestInterface;
 use RuntimeException;
 use Throwable;
-use TYPO3\CMS\Core\Http\ServerRequestFactory;
 use TYPO3\CMS\Core\Imaging\ImageManipulation\CropVariantCollection;
 use TYPO3\CMS\Core\Resource\Exception\ResourceDoesNotExistException;
 use TYPO3\CMS\Core\Resource\FileInterface;
@@ -189,7 +188,7 @@ class PictureViewHelper extends AbstractTagBasedViewHelper
         $tag->addAttribute('src', $processedImageUri);
 
         if ($this->isPrintRequest() || $this->arguments['eager']) {
-            $tag->addAttribute('loading', 'eger');
+            $tag->addAttribute('loading', 'eager');
             $tag->addAttribute('fetchpriority', 'high');
             $tag->removeAttribute('decoding');
         } elseif ($this->arguments['lazy']) {
@@ -284,6 +283,6 @@ class PictureViewHelper extends AbstractTagBasedViewHelper
 
     private function getRequest(): ServerRequestInterface
     {
-        return $GLOBALS['TYPO3_REQUEST'] ?? ServerRequestFactory::fromGlobals();
+        return $this->renderingContext->getAttribute(ServerRequestInterface::class);
     }
 }
