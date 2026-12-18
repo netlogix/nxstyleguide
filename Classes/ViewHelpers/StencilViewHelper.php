@@ -9,9 +9,11 @@ use InvalidArgumentException;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\UriInterface;
 use Throwable;
-use TYPO3\CMS\Core\Core\Environment;
 use TYPO3\CMS\Core\Http\Uri;
 use TYPO3\CMS\Core\Site\Entity\Site;
+use TYPO3\CMS\Core\SystemResource\Publishing\SystemResourcePublisherInterface;
+use TYPO3\CMS\Core\SystemResource\Publishing\UriGenerationOptions;
+use TYPO3\CMS\Core\SystemResource\SystemResourceFactory;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\CMS\Core\Utility\PathUtility;
 use TYPO3Fluid\Fluid\Core\ViewHelper\AbstractTagBasedViewHelper;
@@ -25,6 +27,13 @@ class StencilViewHelper extends AbstractTagBasedViewHelper
      * @var string
      */
     protected $tagName = 'script';
+
+    public function __construct(
+        private readonly SystemResourceFactory $systemResourceFactory,
+        private readonly SystemResourcePublisherInterface $resourcePublisher,
+    ) {
+        parent::__construct();
+    }
 
     #[Override]
     public function initializeArguments(): void
@@ -129,24 +138,15 @@ class StencilViewHelper extends AbstractTagBasedViewHelper
             return $file;
         }
 
-        if (PathUtility::isExtensionPath($file)) {
-            $file = Environment::getPublicPath() . '/' . PathUtility::getPublicResourceWebPath($file, false);
-            // as the path is now absolute, make it "relative" to the current script to stay compatible
-            $file = PathUtility::getRelativePathTo($file) ?? '';
-            $file = rtrim($file, '/');
-        } else {
-            $file = GeneralUtility::resolveBackPath($file);
-        }
-
-        if ($cacheBreaker) {
-            $file = GeneralUtility::createVersionNumberedFilename($file);
-        }
-
-        $file = PathUtility::getAbsoluteWebPath($file);
+        $uri = $this->resourcePublisher->generateUri(
+            $this->systemResourceFactory->createPublicResource($file),
+            $this->getRequest(),
+            new UriGenerationOptions(cacheBusting: $cacheBreaker),
+        );
 
         $baseUri = $this->getBaseUri();
 
-        return (string) new Uri($file)->withScheme('https')->withHost($baseUri->getHost());
+        return (string) $uri->withScheme('https')->withHost($baseUri->getHost());
     }
 
     public function getBaseUri(): UriInterface

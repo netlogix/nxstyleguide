@@ -8,9 +8,14 @@ use DOMDocument;
 use LogicException;
 use Netlogix\Nxstyleguide\ViewHelpers\StencilViewHelper;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Http\Message\ServerRequestInterface;
 use TYPO3\CMS\Core\Core\SystemEnvironmentBuilder;
+use TYPO3\CMS\Core\Http\NormalizedParams;
+use TYPO3\CMS\Core\Http\ServerRequest;
 use TYPO3\CMS\Core\Site\Entity\Site;
+use TYPO3\CMS\Core\SystemResource\Publishing\SystemResourcePublisherInterface;
+use TYPO3\CMS\Core\SystemResource\SystemResourceFactory;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
 
@@ -27,33 +32,34 @@ final class StencilViewHelperTest extends FunctionalTestCase
     }
 
     #[Test]
-    public function initializeArguments_should_registerArguments(): void
+    public function initializeArguments_should_registerArguments_and_registerUniversalTagAttributes(): void
     {
-        $subject = $this->getAccessibleMock(StencilViewHelper::class, ['registerArgument']);
+        $subject = $this->createSubject('registerArgument');
 
         $subject
             ->expects($this->exactly(6))
             ->method('registerArgument')
             ->willReturnCallback(
-                static function ($name, $type, $description, $required, $defaultValue) use ($subject) {
-                    return match (true) {
-                        $name === 'resourcesUrl' && $type === 'string' && $description === '' && $required === true
-                            => $subject,
-                        $name === 'stencilNamespace' &&
-                            $type === 'string' &&
-                            $description === '' &&
-                            $required === true
-                            => $subject,
-                        $name === 'components' &&
-                            $type === 'array' &&
-                            $description === 'Components to preload' &&
-                            $required === false &&
-                            $defaultValue === []
-                            => $subject,
-                        // default attributes
-                        in_array($name, ['additionalAttributes', 'data', 'aria'], true) => $subject,
-                        default => throw new LogicException($name),
-                    };
+                static fn(
+                    $name,
+                    $type,
+                    $description,
+                    $required,
+                    $defaultValue = null,
+                ): StencilViewHelper => match (true) {
+                    $name === 'resourcesUrl' && $type === 'string' && $description === '' && $required === true
+                        => $subject,
+                    $name === 'stencilNamespace' && $type === 'string' && $description === '' && $required === true
+                        => $subject,
+                    $name === 'components' &&
+                        $type === 'array' &&
+                        $description === 'Components to preload' &&
+                        $required === false &&
+                        $defaultValue === []
+                        => $subject,
+                    // default attributes
+                    in_array($name, ['additionalAttributes', 'data', 'aria'], true) => $subject,
+                    default => throw new LogicException($name),
                 },
             );
 
@@ -63,22 +69,13 @@ final class StencilViewHelperTest extends FunctionalTestCase
     #[Test]
     public function render_should_return_script_elements_for_stencil_with_cdn_base(): void
     {
-        $serverRequest = $this->createMock(ServerRequestInterface::class);
-
         $site = new Site('example', 1, [
             'cdnBase' => 'https://cdn.example.com',
         ]);
 
-        $serverRequest->expects($this->atLeastOnce())->method('getAttribute')->willReturnCallback(
-            static fn(string $key): Site|int => match ($key) {
-                'applicationType' => SystemEnvironmentBuilder::REQUESTTYPE_FE,
-                'site' => $site,
-            },
-        );
+        $GLOBALS['TYPO3_REQUEST'] = $this->createServerRequest($site);
 
-        $GLOBALS['TYPO3_REQUEST'] = $serverRequest;
-
-        $subject = $this->getAccessibleMock(StencilViewHelper::class, ['getUrl']);
+        $subject = $this->createSubject('getUrl');
 
         $subject
             ->expects($this->once())
@@ -156,22 +153,13 @@ final class StencilViewHelperTest extends FunctionalTestCase
     #[Test]
     public function render_should_return_script_elements_for_stencil(): void
     {
-        $serverRequest = $this->createMock(ServerRequestInterface::class);
-
         $site = new Site('example', 1, [
             'base' => 'https://www.example.com',
         ]);
 
-        $serverRequest->expects($this->atLeastOnce())->method('getAttribute')->willReturnCallback(
-            static fn(string $key): Site|int => match ($key) {
-                'applicationType' => SystemEnvironmentBuilder::REQUESTTYPE_FE,
-                'site' => $site,
-            },
-        );
+        $GLOBALS['TYPO3_REQUEST'] = $this->createServerRequest($site);
 
-        $GLOBALS['TYPO3_REQUEST'] = $serverRequest;
-
-        $subject = $this->getAccessibleMock(StencilViewHelper::class, ['getUrl']);
+        $subject = $this->createSubject('getUrl');
 
         $subject
             ->expects($this->once())
@@ -244,5 +232,26 @@ final class StencilViewHelperTest extends FunctionalTestCase
             'https://www.example.com/typo3conf/ext/nxwebsite/Resources/Public/Build/Scripts/foo.js',
             $linkTags->item(2)->getAttribute('href'),
         );
+    }
+
+    private function createSubject(string $mockedMethod): StencilViewHelper&MockObject
+    {
+        return $this->getMockBuilder(StencilViewHelper::class)
+            ->onlyMethods([$mockedMethod])
+            ->setConstructorArgs([
+                $this->get(SystemResourceFactory::class),
+                $this->get(SystemResourcePublisherInterface::class),
+            ])
+            ->getMock();
+    }
+
+    private function createServerRequest(Site $site): ServerRequestInterface
+    {
+        $serverParams = ['HTTP_HOST' => 'www.example.com', 'HTTPS' => 'on', 'SCRIPT_NAME' => '/index.php'];
+
+        return new ServerRequest('https://www.example.com/', 'GET', 'php://input', [], $serverParams)
+            ->withAttribute('applicationType', SystemEnvironmentBuilder::REQUESTTYPE_FE)
+            ->withAttribute('site', $site)
+            ->withAttribute('normalizedParams', NormalizedParams::createFromServerParams($serverParams));
     }
 }
