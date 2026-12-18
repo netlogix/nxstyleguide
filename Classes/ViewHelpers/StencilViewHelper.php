@@ -164,6 +164,6 @@ class StencilViewHelper extends AbstractTagBasedViewHelper
 
     protected function getRequest(): ServerRequestInterface
     {
-        return $GLOBALS['TYPO3_REQUEST'];
+        return $this->renderingContext->getAttribute(ServerRequestInterface::class);
     }
 }

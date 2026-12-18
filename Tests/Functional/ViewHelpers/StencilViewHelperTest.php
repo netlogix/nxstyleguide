@@ -18,18 +18,13 @@ use TYPO3\CMS\Core\SystemResource\Publishing\SystemResourcePublisherInterface;
 use TYPO3\CMS\Core\SystemResource\SystemResourceFactory;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
+use TYPO3Fluid\Fluid\Core\Rendering\RenderingContext;
 
 final class StencilViewHelperTest extends FunctionalTestCase
 {
     protected array $testExtensionsToLoad = [
         'typo3conf/ext/nxstyleguide/Tests/Functional/Fixtures/Extensions/nxwebsite',
     ];
-
-    protected function tearDown(): void
-    {
-        unset($GLOBALS['TYPO3_REQUEST']);
-        parent::tearDown();
-    }
 
     #[Test]
     public function initializeArguments_should_registerArguments_and_registerUniversalTagAttributes(): void
@@ -73,9 +68,8 @@ final class StencilViewHelperTest extends FunctionalTestCase
             'cdnBase' => 'https://cdn.example.com',
         ]);
 
-        $GLOBALS['TYPO3_REQUEST'] = $this->createServerRequest($site);
-
         $subject = $this->createSubject('getUrl');
+        $subject->setRenderingContext($this->createRenderingContext($site));
 
         $subject
             ->expects($this->once())
@@ -157,9 +151,8 @@ final class StencilViewHelperTest extends FunctionalTestCase
             'base' => 'https://www.example.com',
         ]);
 
-        $GLOBALS['TYPO3_REQUEST'] = $this->createServerRequest($site);
-
         $subject = $this->createSubject('getUrl');
+        $subject->setRenderingContext($this->createRenderingContext($site));
 
         $subject
             ->expects($this->once())
@@ -245,13 +238,17 @@ final class StencilViewHelperTest extends FunctionalTestCase
             ->getMock();
     }
 
-    private function createServerRequest(Site $site): ServerRequestInterface
+    private function createRenderingContext(Site $site): RenderingContext
     {
         $serverParams = ['HTTP_HOST' => 'www.example.com', 'HTTPS' => 'on', 'SCRIPT_NAME' => '/index.php'];
-
-        return new ServerRequest('https://www.example.com/', 'GET', 'php://input', [], $serverParams)
+        $request = (new ServerRequest('https://www.example.com/', 'GET', 'php://input', [], $serverParams))
             ->withAttribute('applicationType', SystemEnvironmentBuilder::REQUESTTYPE_FE)
             ->withAttribute('site', $site)
             ->withAttribute('normalizedParams', NormalizedParams::createFromServerParams($serverParams));
+
+        $renderingContext = new RenderingContext();
+        $renderingContext->setAttribute(ServerRequestInterface::class, $request);
+
+        return $renderingContext;
     }
 }
