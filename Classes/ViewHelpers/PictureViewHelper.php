@@ -188,7 +188,7 @@ class PictureViewHelper extends AbstractTagBasedViewHelper
         $tag->addAttribute('src', $processedImageUri);
 
         if ($this->isPrintRequest() || $this->arguments['eager']) {
-            $tag->addAttribute('loading', 'eger');
+            $tag->addAttribute('loading', 'eager');
             $tag->addAttribute('fetchpriority', 'high');
             $tag->removeAttribute('decoding');
         } elseif ($this->arguments['lazy']) {
